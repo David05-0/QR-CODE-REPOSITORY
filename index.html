@@ -137,7 +137,7 @@ function login(){
   const go=()=>!/^\d{6}$/.test($("pw").value)?($("err").textContent="Enter your 6-digit PIN."):auth.signInWithEmailAndPassword(ADMIN_EMAIL,$("pw").value).catch(e=>{$("err").textContent=e.code==="auth/too-many-requests"?"Too many attempts. Try again later.":"Incorrect PIN."});
   $("go").onclick=go;$("pw").onkeydown=e=>{if(e.key==="Enter")go()};
 }
-let tab="resp",q="";
+let tab="resp",q="",dFrom="",dTo="";
 function dash(u){
   app.className="wrap wide";
   app.innerHTML=`<div class="card"><div class="bar"><h1 style="border:0;margin:0;padding:0;flex:1">Feedback dashboard</h1><span class="note">${esc(u.email)}</span><button id="out">Sign out</button></div>
@@ -153,13 +153,33 @@ function view(){
   if(tab==="resp")respView();else if(tab==="sum")sumView();else setView();
 }
 function respView(){
-  $("body").innerHTML=`<div class="bar"><input type="text" id="q" placeholder="Search…" value="${esc(q)}"><span class="note" id="cnt"></span><span class="sp"></span><button class="p" id="exp">Export to Excel (.xlsx)</button></div>
+  $("body").innerHTML=`<div class="bar"><input type="text" id="q" placeholder="Search…" value="${esc(q)}">
+<label class="note">From <input type="date" id="dFrom" value="${esc(dFrom)}"></label>
+<label class="note">To <input type="date" id="dTo" value="${esc(dTo)}"></label>
+<button id="dclr">Clear dates</button>
+<span class="note" id="cnt"></span><span class="sp"></span><button class="p" id="exp">Export to Excel (.xlsx)</button></div>
 <div class="tw"><table style="min-width:900px"><thead><tr>${["#","Date","Overall","Flow","Recommend","Location","Type","Gender","Age","First-time","Agencies availed",""].map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody id="tb"></tbody></table></div>`;
-  $("q").oninput=e=>{q=e.target.value;list()};$("exp").onclick=exportXlsx;list();
+  $("q").oninput=e=>{q=e.target.value;list()};
+  $("dFrom").onchange=e=>{dFrom=e.target.value;list()};
+  $("dTo").onchange=e=>{dTo=e.target.value;list()};
+  $("dclr").onclick=()=>{dFrom="";dTo="";$("dFrom").value="";$("dTo").value="";list()};
+  $("exp").onclick=exportXlsx;list();
+}
+function inDateRange(r){
+  if(!dFrom&&!dTo)return true;
+  if(!r.Created||!r.Created.toDate)return false;
+  const t=r.Created.toDate();
+  if(dFrom&&t<new Date(dFrom+"T00:00:00"))return false;
+  if(dTo&&t>new Date(dTo+"T23:59:59"))return false;
+  return true;
+}
+function filteredRows(){
+  const s=q.toLowerCase();
+  return rows.map((r,i)=>({r,i})).filter(({r})=>inDateRange(r)&&(!s||JSON.stringify({...r,Created:0}).toLowerCase().includes(s)));
 }
 function list(){
-  const s=q.toLowerCase();let n=0;
-  $("tb").innerHTML=rows.map((r,i)=>({r,i})).filter(({r})=>!s||JSON.stringify({...r,Created:0}).toLowerCase().includes(s)).map(({r,i})=>{n++;
+  let n=0;
+  $("tb").innerHTML=filteredRows().map(({r,i})=>{n++;
     const av=Object.entries(r.Agencies||{}).filter(([,v])=>v.a==="Yes").map(([k])=>k).join(", ");
     return `<tr><td>${rows.length-i}</td><td>${esc(when(r))}</td><td>${esc(r.Q1)}</td><td>${esc(r.Q2)}</td><td>${esc(r.Q3)}</td><td>${esc(r.Location)}</td><td>${esc(r.Type)}</td><td>${esc(r.Gender)}</td><td>${esc(r.Age)}</td><td>${esc(r.First)}</td><td>${esc(av)}</td>
 <td style="white-space:nowrap"><button onclick="editRow('${r.id}')">Edit</button> <button class="d" onclick="delRow('${r.id}')">Delete</button></td></tr>`}).join("")||`<tr><td colspan="12" class="note">No responses yet.</td></tr>`;
@@ -208,10 +228,11 @@ function setView(){
     db.collection("config").doc("agencies").set({list:l}).then(()=>{ag=l;$("aerr").textContent="Saved."}).catch(e=>$("aerr").textContent=e.message)};
 }
 function exportXlsx(){
-  if(!rows.length){alert("No responses to export.");return}
+  const exp=filteredRows().map(({r})=>r);
+  if(!exp.length){alert("No responses to export.");return}
   const A=allAg(),S=[" – Availed"," – Rating"," – Comments"];
   const head=["#","Date submitted","1. Overall experience","2. Flow organized","3. Would recommend",...A.flatMap(a=>S.map(s=>a+s)),"What did you like most","What can we improve","City / Country of Deployment","Type of Participant","Gender","Age","First-time Attendee"];
-  const data=rows.slice().reverse().map((r,i)=>{const o={"#":i+1,"Date submitted":when(r),"1. Overall experience":r.Q1,"2. Flow organized":r.Q2,"3. Would recommend":r.Q3};
+  const data=exp.slice().reverse().map((r,i)=>{const o={"#":i+1,"Date submitted":when(r),"1. Overall experience":r.Q1,"2. Flow organized":r.Q2,"3. Would recommend":r.Q3};
     A.forEach(a=>{const v=(r.Agencies||{})[a]||{};o[a+S[0]]=v.a||"";o[a+S[1]]=v.r?Number(v.r):"";o[a+S[2]]=v.c||""});
     Object.assign(o,{"What did you like most":r.Liked,"What can we improve":r.Improve,"City / Country of Deployment":r.Location,"Type of Participant":r.Type,"Gender":r.Gender,"Age":r.Age?Number(r.Age):"","First-time Attendee":r.First});return o});
   const ws=XLSX.utils.json_to_sheet(data,{header:head});ws["!cols"]=head.map(h=>({wch:/Comments|like|improve/i.test(h)?36:/Rating|Availed|#|Age/.test(h)?12:20}));
