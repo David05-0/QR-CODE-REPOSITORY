@@ -205,11 +205,21 @@ function sumView(){
     return `<tr><td class="ag">${esc(a)}</td><td>${yes.length}</td><td>${no.length}</td>${d.map(x=>`<td>${x}</td>`).join("")}<td><b>${nums.length?(nums.reduce((x,y)=>x+y,0)/nums.length).toFixed(2):"–"}</b></td></tr>
 <tr><td colspan="9">${cm.length?`<details><summary>Comments / Suggestions (${cm.length})</summary><div class="scr">${cm.map(x=>`<p class="cmt">${esc(x.v.c)} <span class="note">— ${esc(when(x.r))}</span></p>`).join("")}</div></details>`:`<span class="note">No comments</span>`}</td></tr>`}).join("");
   const lst=k=>{const xs=srows.filter(r=>r[k]&&r[k].trim());return xs.length?xs.map(r=>`<p class="cmt">${esc(r[k])} <span class="note">— ${esc(when(r))}</span></p>`).join(""):`<p class="note">No responses yet.</p>`};
+  const agStats=allAg().map(a=>{
+    const vs=srows.map(r=>(r.Agencies||{})[a]).filter(Boolean);
+    const yes=vs.filter(v=>v.a==="Yes").length;
+    const nums=vs.filter(v=>v.a==="Yes").map(v=>Number(v.r)).filter(Boolean);
+    return{a,yes,avg:nums.length?nums.reduce((x,y)=>x+y,0)/nums.length:0,rated:nums.length};
+  });
+  const top10=agStats.slice().sort((x,y)=>y.yes-x.yes||y.avg-x.avg).slice(0,10);
+  const topTbl=top10.filter(t=>t.yes>0).map((t,i)=>`<tr><td>${i+1}</td><td class="ag">${esc(t.a)}</td><td>${t.yes}</td><td>${t.rated?t.avg.toFixed(2):"–"}</td></tr>`).join("")||`<tr><td colspan="4" class="note">No data yet.</td></tr>`;
   $("body").innerHTML=`<div class="bar">
 <label class="note">From <input type="date" id="dFrom" value="${esc(dFrom)}"></label>
 <label class="note">To <input type="date" id="dTo" value="${esc(dTo)}"></label>
 <button id="dclr">Clear dates</button></div>
 <p><b>Total responses: ${srows.length}</b></p>
+<h2>Top 10 Agencies (by clients availed)</h2>
+<div class="tw"><table style="min-width:420px"><thead><tr><th>#</th><th>Agency / Service</th><th>Availed: Yes</th><th>Average rating</th></tr></thead><tbody>${topTbl}</tbody></table></div>
 <h2>Part I. Overall Experience</h2><div class="row" style="align-items:start">
 <div><table><thead><tr><th>1. Overall experience</th><th>Count</th></tr></thead><tbody>${cnt("Q1",["Excellent","Very Good","Good","Fair","Poor"])}</tbody></table></div>
 <div><table><thead><tr><th>2. Flow organized</th><th>Count</th></tr></thead><tbody>${cnt("Q2",["Very Organized","Somewhat Organized","Needs Improvement"])}</tbody></table></div>
