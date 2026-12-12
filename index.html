@@ -212,7 +212,8 @@ function sumView(){
     return{a,yes,avg:nums.length?nums.reduce((x,y)=>x+y,0)/nums.length:0,rated:nums.length};
   });
   const top10=agStats.slice().sort((x,y)=>y.yes-x.yes||y.avg-x.avg).slice(0,10);
-  const topTbl=top10.filter(t=>t.yes>0).map((t,i)=>`<tr><td>${i+1}</td><td class="ag">${esc(t.a)}</td><td>${t.yes}</td><td>${t.rated?t.avg.toFixed(2):"–"}</td></tr>`).join("")||`<tr><td colspan="4" class="note">No data yet.</td></tr>`;
+  const totalYes=agStats.reduce((s,t)=>s+t.yes,0);
+  const topTbl=(top10.filter(t=>t.yes>0).map((t,i)=>`<tr><td>${i+1}</td><td class="ag">${esc(t.a)}</td><td>${t.yes}</td><td>${t.rated?t.avg.toFixed(2):"–"}</td></tr>`).join("")||`<tr><td colspan="4" class="note">No data yet.</td></tr>`)+`<tr><td></td><td><b>Total (all agencies)</b></td><td><b>${totalYes}</b></td><td></td></tr>`;
   $("body").innerHTML=`<div class="bar">
 <label class="note">From <input type="date" id="dFrom" value="${esc(dFrom)}"></label>
 <label class="note">To <input type="date" id="dTo" value="${esc(dTo)}"></label>
