@@ -195,16 +195,21 @@ window.editRow=id=>{
   $("esave").onclick=()=>{db.collection("feedback").doc(id).update(readForm($("ef"),"e_")).then(()=>$("mod").innerHTML="").catch(e=>$("eerr").textContent=e.message)};
 };
 function sumView(){
-  const cnt=(k,vals)=>vals.map(v=>`<tr><td>${v}</td><td>${rows.filter(r=>r[k]===v).length}</td></tr>`).join("");
+  const srows=rows.filter(inDateRange);
+  const cnt=(k,vals)=>vals.map(v=>`<tr><td>${v}</td><td>${srows.filter(r=>r[k]===v).length}</td></tr>`).join("");
   const part2=allAg().map(a=>{
-    const vs=rows.map(r=>({v:(r.Agencies||{})[a],r})).filter(x=>x.v);
+    const vs=srows.map(r=>({v:(r.Agencies||{})[a],r})).filter(x=>x.v);
     const yes=vs.filter(x=>x.v.a==="Yes"),no=vs.filter(x=>x.v.a==="No");
     const nums=yes.map(x=>Number(x.v.r)).filter(Boolean),d=[5,4,3,2,1].map(n=>nums.filter(x=>x===n).length);
     const cm=vs.filter(x=>x.v.c&&x.v.c.trim());
     return `<tr><td class="ag">${esc(a)}</td><td>${yes.length}</td><td>${no.length}</td>${d.map(x=>`<td>${x}</td>`).join("")}<td><b>${nums.length?(nums.reduce((x,y)=>x+y,0)/nums.length).toFixed(2):"–"}</b></td></tr>
 <tr><td colspan="9">${cm.length?`<details><summary>Comments / Suggestions (${cm.length})</summary><div class="scr">${cm.map(x=>`<p class="cmt">${esc(x.v.c)} <span class="note">— ${esc(when(x.r))}</span></p>`).join("")}</div></details>`:`<span class="note">No comments</span>`}</td></tr>`}).join("");
-  const lst=k=>{const xs=rows.filter(r=>r[k]&&r[k].trim());return xs.length?xs.map(r=>`<p class="cmt">${esc(r[k])} <span class="note">— ${esc(when(r))}</span></p>`).join(""):`<p class="note">No responses yet.</p>`};
-  $("body").innerHTML=`<p><b>Total responses: ${rows.length}</b></p>
+  const lst=k=>{const xs=srows.filter(r=>r[k]&&r[k].trim());return xs.length?xs.map(r=>`<p class="cmt">${esc(r[k])} <span class="note">— ${esc(when(r))}</span></p>`).join(""):`<p class="note">No responses yet.</p>`};
+  $("body").innerHTML=`<div class="bar">
+<label class="note">From <input type="date" id="dFrom" value="${esc(dFrom)}"></label>
+<label class="note">To <input type="date" id="dTo" value="${esc(dTo)}"></label>
+<button id="dclr">Clear dates</button></div>
+<p><b>Total responses: ${srows.length}</b></p>
 <h2>Part I. Overall Experience</h2><div class="row" style="align-items:start">
 <div><table><thead><tr><th>1. Overall experience</th><th>Count</th></tr></thead><tbody>${cnt("Q1",["Excellent","Very Good","Good","Fair","Poor"])}</tbody></table></div>
 <div><table><thead><tr><th>2. Flow organized</th><th>Count</th></tr></thead><tbody>${cnt("Q2",["Very Organized","Somewhat Organized","Needs Improvement"])}</tbody></table></div>
@@ -214,6 +219,9 @@ function sumView(){
 <h2>Part III. Additional Feedback</h2><div class="row" style="align-items:start">
 <div><b>1. What did you like most?</b><div class="scr">${lst("Liked")}</div></div>
 <div><b>2. What can we improve?</b><div class="scr">${lst("Improve")}</div></div></div>`;
+  $("dFrom").onchange=e=>{dFrom=e.target.value;sumView()};
+  $("dTo").onchange=e=>{dTo=e.target.value;sumView()};
+  $("dclr").onclick=()=>{dFrom="";dTo="";sumView()};
 }
 function setView(){
   const url=location.href.split("#")[0];
