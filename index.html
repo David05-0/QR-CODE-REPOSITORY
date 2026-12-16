@@ -217,7 +217,7 @@ function sumView(){
   $("body").innerHTML=`<div class="bar">
 <label class="note">From <input type="date" id="dFrom" value="${esc(dFrom)}"></label>
 <label class="note">To <input type="date" id="dTo" value="${esc(dTo)}"></label>
-<button id="dclr">Clear dates</button></div>
+<button id="dclr">Clear dates</button><span class="sp"></span><button class="p" id="sexp">Download summary (.xlsx)</button></div>
 <p><b>Total responses: ${srows.length}</b></p>
 <h2>Top 10 Agencies (by clients availed)</h2>
 <div class="tw"><table style="min-width:420px"><thead><tr><th>#</th><th>Agency / Service</th><th>Availed: Yes</th><th>Average rating</th></tr></thead><tbody>${topTbl}</tbody></table></div>
@@ -233,6 +233,39 @@ function sumView(){
   $("dFrom").onchange=e=>{dFrom=e.target.value;sumView()};
   $("dTo").onchange=e=>{dTo=e.target.value;sumView()};
   $("dclr").onclick=()=>{dFrom="";dTo="";sumView()};
+  $("sexp").onclick=exportSummary;
+}
+function exportSummary(){
+  const srows=rows.filter(inDateRange);
+  const range=(dFrom||dTo)?(dFrom||"start")+" to "+(dTo||"today"):"All dates";
+  const cntOf=(k,vals)=>vals.map(v=>[v,srows.filter(r=>r[k]===v).length]);
+  const agStats=allAg().map(a=>{
+    const vs=srows.map(r=>(r.Agencies||{})[a]).filter(Boolean);
+    const yes=vs.filter(v=>v.a==="Yes").length,no=vs.filter(v=>v.a==="No").length;
+    const nums=vs.filter(v=>v.a==="Yes").map(v=>Number(v.r)).filter(Boolean);
+    const d=[5,4,3,2,1].map(n=>nums.filter(x=>x===n).length);
+    return{a,yes,no,d,avg:nums.length?+(nums.reduce((x,y)=>x+y,0)/nums.length).toFixed(2):"",rated:nums.length,
+      cm:vs.filter(v=>v.c&&v.c.trim()).length};
+  });
+  const top10=agStats.slice().sort((x,y)=>y.yes-x.yes||(y.avg||0)-(x.avg||0)).filter(t=>t.yes>0).slice(0,10);
+  const A=[["Feedback Summary"],["Date range",range],["Total responses",srows.length],[],
+    ["Top 10 Agencies (by clients availed)"],["#","Agency / Service","Availed: Yes","Average rating"],
+    ...top10.map((t,i)=>[i+1,t.a,t.yes,t.avg]),["","Total (all agencies)",agStats.reduce((s,t)=>s+t.yes,0),""],[],
+    ["Part I. Overall Experience"],["1. Overall experience","Count"],...cntOf("Q1",["Excellent","Very Good","Good","Fair","Poor"]),[],
+    ["2. Flow organized","Count"],...cntOf("Q2",["Very Organized","Somewhat Organized","Needs Improvement"]),[],
+    ["3. Would recommend","Count"],...cntOf("Q3",["Yes","No"]),[],
+    ["Part II. Services Availed and Agency Performance"],
+    ["Agency / Service","Availed: Yes","Availed: No","5","4","3","2","1","Average rating"],
+    ...agStats.map(t=>[t.a,t.yes,t.no,...t.d,t.avg])];
+  const ws=XLSX.utils.aoa_to_sheet(A);ws["!cols"]=[{wch:34},{wch:20},{wch:14},{wch:8},{wch:8},{wch:8},{wch:8},{wch:8},{wch:14}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Summary");
+  // comments sheets
+  const C=[["Type","Agency / Question","Comment","Date"]];
+  allAg().forEach(a=>srows.forEach(r=>{const v=(r.Agencies||{})[a];if(v&&v.c&&v.c.trim())C.push(["Agency comment",a,v.c,when(r)])}));
+  [["Liked","What did you like most?"],["Improve","What can we improve?"]].forEach(([k,l])=>srows.forEach(r=>{if(r[k]&&r[k].trim())C.push(["Part III",l,r[k],when(r)])}));
+  const wc=XLSX.utils.aoa_to_sheet(C);wc["!cols"]=[{wch:16},{wch:34},{wch:60},{wch:22}];
+  XLSX.utils.book_append_sheet(wb,wc,"Comments");
+  XLSX.writeFile(wb,"alagang-owwa-feedback-summary.xlsx");
 }
 function setView(){
   const url=location.href.split("#")[0];
